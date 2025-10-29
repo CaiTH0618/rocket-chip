@@ -28,8 +28,8 @@ object TraceItype extends ChiselEnum {
 case class TraceCoreParams (
   nGroups: Int = 1,
   iretireWidth: Int = 1,
-  xlen: Int = 32,
-  iaddrWidth: Int = 32
+  xlen: Int = 64,
+  iaddrWidth: Int = 64
 )
 
 
@@ -43,6 +43,7 @@ class TraceCoreGroup (val params: TraceCoreParams) extends Bundle {
 class TraceCoreInterface (val params: TraceCoreParams) extends Bundle {
   val group = Vec(params.nGroups, new TraceCoreGroup(params))
   val priv = UInt(4.W)
+  val ctx = UInt(params.xlen.W)
   val tval = UInt(params.xlen.W)
   val cause = UInt(params.xlen.W)
   val time = UInt(params.xlen.W)
