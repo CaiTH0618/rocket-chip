@@ -331,6 +331,10 @@ abstract class BaseTile private (crossing: ClockCrossingType, q: Parameters)
   }
   def connectTLSlave(node: TLNode, bytes: Int): Unit = { connectTLSlave(tlSlaveXbar.node, node, bytes) }
 
+  /** CTH: Optional per-accelerator slave nodes which will be attached to SBUS. 
+   *       `LazyRoCC` override this. */
+  def roccSbusSlaveNodes: Seq[TLNode] = Nil
+
   /** TileLink node which represents the view that the intra-tile masters have of the rest of the system. */
   val visibilityNode = p(TileVisibilityNodeKey)
   protected def visibleManagers = visibilityNode.edges.out.flatMap(_.manager.managers)

@@ -72,6 +72,10 @@ abstract class LazyRoCC(
   val atlNode: TLNode = TLIdentityNode()
   val tlNode: TLNode = TLIdentityNode()
   val stlNode: TLNode = TLIdentityNode()
+  // CTH: `sbusSlaveTLNode` is a TL slave node that will be attached to SBUS. 
+  //      In comparison, `stlNode` will be attached to PBUS. 
+  //      Accelerators should override it with a real TL node.
+  val sbusSlaveTLNode: TLNode = TLIdentityNode()
 }
 
 class LazyRoCCModuleImp(outer: LazyRoCC) extends LazyModuleImp(outer) {
@@ -92,6 +96,10 @@ trait HasLazyRoCC extends CanHavePTW { this: BaseTile =>
 
   nPTWPorts += roccs.map(_.nPTWPorts).sum
   nDCachePorts += roccs.size
+
+  // CTH: Export any SBUS-attached slave nodes supplied by RoCCs to 
+  //      the subsystem via BaseTile hook
+  override def roccSbusSlaveNodes: Seq[TLNode] = roccs.map(_.sbusSlaveTLNode)
 }
 
 trait HasLazyRoCCModule extends CanHavePTWModule

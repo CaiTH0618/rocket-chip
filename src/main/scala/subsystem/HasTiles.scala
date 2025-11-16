@@ -175,6 +175,8 @@ trait CanAttachTile {
     connectOutputNotifications(domain, context)
     connectInputConstants(domain, context)
     connectTrace(domain, context)
+    // CTH: Attach per-accelerator slave TL nodes to SBUS. 
+    connectRoccSbusSlavePorts(domain, context)
   }
 
   /** Connect the port where the tile is the master to a TileLink interconnect. */
@@ -300,6 +302,18 @@ trait CanAttachTile {
     val traceCoreCrossingNode = BundleBridgeBlockDuringReset[TraceCoreInterface](
       resetCrossingType = crossingParams.resetCrossingType)
     context.traceCoreNodes(domain.element.tileId) :*= traceCoreCrossingNode := domain.element.traceCoreNode
+  }
+
+  /** CTH: Connect the per-accelerator slave TL nodes to SBUS */
+  def connectRoccSbusSlavePorts(domain: TilePRCIDomain[TileType], context: Attachable): Unit = {
+    implicit val p = context.p
+    val sbus = context.locateTLBusWrapper(SBUS)
+    val baseName = tileParams.baseName
+    domain.element.roccSbusSlaveNodes.zipWithIndex.foreach { case (node, i) =>
+      sbus.coupleTo(s"${baseName}_rocc_sbus_$i") { bus =>
+        node :*= TLWidthWidget(sbus.beatBytes) :*= bus
+      }
+    }
   }
 }
 
