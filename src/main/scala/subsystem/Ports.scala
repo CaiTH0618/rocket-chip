@@ -12,7 +12,7 @@ import org.chipsalliance.diplomacy.lazymodule._
 import freechips.rocketchip.amba.axi4.{
   AXI4SlaveNode, AXI4SlavePortParameters, AXI4SlaveParameters, AXI4UserYanker, AXI4Buffer,
   AXI4Deinterleaver, AXI4IdIndexer, AXI4MasterNode, AXI4MasterPortParameters, AXI4ToTL,
-  AXI4Fragmenter, AXI4MasterParameters
+  AXI4Fragmenter, AXI4MasterParameters, AXI4InwardNode
 }
 import freechips.rocketchip.diplomacy.{
   AddressSet, RegionType, TransferSizes, IdRange, BufferParams
@@ -20,8 +20,9 @@ import freechips.rocketchip.diplomacy.{
 import freechips.rocketchip.resources.{
   MemoryDevice, SimpleBus
 }
+import freechips.rocketchip.prci.AsynchronousCrossing
 import freechips.rocketchip.tilelink.{
-  TLXbar, RegionReplicator, ReplicatedRegion, TLWidthWidget, TLFilter, TLToAXI4, TLBuffer,
+  TLXbar, RegionReplicator, ReplicatedRegion, TLWidthWidget, TLFilter, TLToAXI4, TLBuffer, TLFragmenter,
   TLFIFOFixer, TLSlavePortParameters, TLManagerNode, TLSlaveParameters, TLClientNode,
   TLSourceShrinker, TLMasterParameters, TLMasterPortParameters
 }
@@ -76,6 +77,18 @@ trait CanHaveMasterAXI4MemPort { this: BaseSubsystem =>
     }
   }).toList.flatten)
 
+  private val memBWController = p(MemBWControllerKey).map { base =>
+    require(memAXI4Node.portParams.size == 1, "MemBWController requires one External Memory port")
+    val pbus = locateTLBusWrapper(PBUS)
+    val controller = LazyModule(new MemBWController(base, pbus.beatBytes))
+    controller.clockNode := mbus.fixedClockNode
+    pbus.coupleTo("mem_bw_controller") {
+      controller.crossIn(controller.controlNode)(ValName("control_crossing"))(AsynchronousCrossing()) :=
+        TLFragmenter(pbus.beatBytes, pbus.blockBytes) := _
+    }
+    controller
+  }
+
   for (i <- 0 until memAXI4Node.portParams.size) {
     val mem_bypass_xbar = mbus { TLXbar() }
 
@@ -105,7 +118,11 @@ trait CanHaveMasterAXI4MemPort { this: BaseSubsystem =>
     })
 
     mbus.coupleTo(s"memory_controller_port_named_$portName") {
-      (memAXI4Node
+      val port = memBWController.fold[AXI4InwardNode](memAXI4Node) { controller =>
+        memAXI4Node := controller.axiNode
+        controller.axiNode
+      }
+      (port
         := AXI4UserYanker()
         := AXI4IdIndexer(idBits)
         := TLToAXI4()
